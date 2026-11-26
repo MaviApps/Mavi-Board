@@ -1,0 +1,980 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Operational profile and RBAC role assignment for workspace members (no PII).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Display name of the member."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["manager", "staff", "student"],
+          "description": "Workspace access role."
+        },
+        "department": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Department or academic cohort."
+        },
+        "memberCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "description": "Staff or student identifier code."
+        },
+        "teamId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Assigned team identifier."
+        },
+        "teamName": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Assigned team display name."
+        },
+        "managerId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Direct manager UID."
+        },
+        "managerName": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Direct manager display name."
+        },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Workspace identifier."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["uid", "displayName", "role", "department", "memberCode", "workspaceId", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII contact details strictly accessible to owner and managers.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 120
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "updatedAt"]
+    },
+    "WorkspaceSettings": {
+      "title": "WorkspaceSettings",
+      "description": "White-label branding, logo, business mode, theme preset, and access policy.",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "brandName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "logoUrl": {
+          "type": "string",
+          "maxLength": 200000
+        },
+        "showMiniGuardian": {
+          "type": "boolean"
+        },
+        "businessType": {
+          "type": "string",
+          "enum": ["educational_institute", "small_business"]
+        },
+        "themePreset": {
+          "type": "string",
+          "enum": ["mavi_guardian", "emerald_commerce", "royal_cobalt", "obsidian_slate"]
+        },
+        "restrictToAuthorizedEmails": {
+          "type": "boolean"
+        },
+        "adminEmail": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["workspaceId", "brandName", "logoUrl", "showMiniGuardian", "businessType", "themePreset", "restrictToAuthorizedEmails", "adminEmail", "updatedBy", "updatedAt"]
+    },
+    "AuthorizedEmail": {
+      "title": "AuthorizedEmail",
+      "description": "Allowlisted email IDs authorized by client admin to sign in and receive pre-assigned roles.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "assignedRole": {
+          "type": "string",
+          "enum": ["manager", "staff", "student"]
+        },
+        "department": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "teamId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "teamName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "managerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "managerName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "displayName", "assignedRole", "department", "createdBy", "workspaceId", "createdAt", "updatedAt"]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Daily student and office staff clock-in and clock-out attendance log.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "memberType": {
+          "type": "string",
+          "enum": ["staff", "student"]
+        },
+        "department": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "loginTime": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32
+        },
+        "logoutTime": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "durationMinutes": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["present", "late", "checked_out", "remote"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "teamId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "teamName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "managerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "tenantAdminEmail": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "userName", "memberType", "department", "date", "loginTime", "logoutTime", "durationMinutes", "status", "notes", "workspaceId", "createdAt", "updatedAt"]
+    },
+    "LeaveRequest": {
+      "title": "LeaveRequest",
+      "description": "Staff and student leave application requiring manager approval.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "department": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "leaveType": {
+          "type": "string",
+          "enum": ["annual", "sick", "academic", "personal", "emergency"]
+        },
+        "startDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "endDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "daysCount": {
+          "type": "number"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 500
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"]
+        },
+        "reviewedBy": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "reviewNote": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "teamId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "teamName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "managerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "managerName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "tenantAdminEmail": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "userName", "department", "leaveType", "startDate", "endDate", "daysCount", "reason", "status", "reviewedBy", "reviewNote", "workspaceId", "createdAt", "updatedAt"]
+    },
+    "StaffDocument": {
+      "title": "StaffDocument",
+      "description": "Knowledge documents, SOPs, lesson plans, and reports authored by staff.",
+      "type": "object",
+      "properties": {
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "category": {
+          "type": "string",
+          "enum": ["policy", "lesson_plan", "report", "sop", "assignment", "memo"]
+        },
+        "department": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 10000
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "published", "archived"]
+        },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["authorId", "authorName", "title", "category", "department", "content", "version", "status", "workspaceId", "createdAt", "updatedAt"]
+    },
+    "SyllabusModule": {
+      "title": "SyllabusModule",
+      "description": "Structured curriculum and syllabus progression modules.",
+      "type": "object",
+      "properties": {
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "courseCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 24
+        },
+        "courseTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "moduleTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "instructorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "department": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "term": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "totalUnits": {
+          "type": "number"
+        },
+        "completedUnits": {
+          "type": "number"
+        },
+        "targetDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["planned", "in_progress", "completed"]
+        },
+        "tenantAdminEmail": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["authorId", "courseCode", "courseTitle", "moduleTitle", "instructorName", "department", "term", "totalUnits", "completedUnits", "targetDate", "description", "status", "workspaceId", "createdAt", "updatedAt"]
+    },
+    "Holiday": {
+      "title": "Holiday",
+      "description": "Official academic and office holidays maintained by managers.",
+      "type": "object",
+      "properties": {
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "endDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["public", "academic", "company", "regional"]
+        },
+        "appliesTo": {
+          "type": "string",
+          "enum": ["all", "students", "staff"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["createdBy", "title", "date", "endDate", "category", "appliesTo", "notes", "workspaceId", "createdAt", "updatedAt"]
+    },
+    "StudentPerformance": {
+      "title": "StudentPerformance",
+      "description": "Academic performance metrics for interactive student analytics.",
+      "type": "object",
+      "properties": {
+        "recordedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "studentCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32
+        },
+        "cohort": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "term": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "attendanceRate": {
+          "type": "number"
+        },
+        "assessmentScore": {
+          "type": "number"
+        },
+        "projectScore": {
+          "type": "number"
+        },
+        "overallGrade": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8
+        },
+        "status": {
+          "type": "string",
+          "enum": ["excelling", "on_track", "needs_support"]
+        },
+        "remarks": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["recordedBy", "studentName", "studentCode", "cohort", "subject", "term", "attendanceRate", "assessmentScore", "projectScore", "overallGrade", "status", "remarks", "workspaceId", "createdAt", "updatedAt"]
+    },
+    "SalesTransaction": {
+      "title": "SalesTransaction",
+      "description": "Small-scale business sales ledger with multi-currency international payment conversion.",
+      "type": "object",
+      "properties": {
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "invoiceNumber": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32
+        },
+        "clientName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "clientCountry": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "itemDescription": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "category": {
+          "type": "string",
+          "enum": ["tuition", "consulting", "merchandise", "training", "software", "services"]
+        },
+        "quantity": {
+          "type": "number"
+        },
+        "unitPrice": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["USD", "EUR", "GBP", "TRY", "JPY", "AED", "INR", "CAD", "AUD", "SGD"]
+        },
+        "fxRateToBase": {
+          "type": "number"
+        },
+        "baseCurrency": {
+          "type": "string",
+          "enum": ["USD", "EUR", "GBP", "TRY"]
+        },
+        "amountOriginal": {
+          "type": "number"
+        },
+        "amountBase": {
+          "type": "number"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["wire_transfer", "card", "wise", "paypal", "cash", "invoice_net30"]
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["paid", "pending", "overdue", "refunded"]
+        },
+        "transactionDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["createdBy", "invoiceNumber", "clientName", "clientCountry", "itemDescription", "category", "quantity", "unitPrice", "currency", "fxRateToBase", "baseCurrency", "amountOriginal", "amountBase", "paymentMethod", "paymentStatus", "transactionDate", "workspaceId", "createdAt", "updatedAt"]
+    },
+    "NotificationEvent": {
+      "title": "NotificationEvent",
+      "description": "Real-time push notification events for approvals, holidays, attendance, and sales.",
+      "type": "object",
+      "properties": {
+        "recipientRole": {
+          "type": "string",
+          "enum": ["all", "manager", "staff", "student"]
+        },
+        "recipientId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "actorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "type": {
+          "type": "string",
+          "enum": ["leave_submitted", "leave_decision", "holiday_update", "document_published", "attendance_alert", "sale_recorded"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 360
+        },
+        "isRead": {
+          "type": "boolean"
+        },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["recipientRole", "recipientId", "actorId", "actorName", "type", "title", "message", "isRead", "workspaceId", "createdAt"]
+    },
+    "Team": {
+      "title": "Team",
+      "description": "Operational or academic team governed by an assigned manager.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "department": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "managerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "managerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "managerEmail": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "tenantAdminEmail": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "department", "description", "managerId", "managerName", "managerEmail", "workspaceId", "createdBy", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Real-time workspace and team channel chat messages.",
+      "type": "object",
+      "properties": {
+        "channelId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "channelName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "senderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "senderRole": {
+          "type": "string",
+          "enum": ["manager", "staff", "student"]
+        },
+        "senderDepartment": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["channelId", "channelName", "senderId", "senderName", "senderRole", "senderDepartment", "text", "workspaceId", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Workspace member profiles and roles."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Isolated user PII contact info."
+    },
+    "/workspaceSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/WorkspaceSettings" },
+      "description": "White-label branding, logo, business mode, and theme settings."
+    },
+    "/authorizedEmails/{entryId}": {
+      "schema": { "$ref": "#/entities/AuthorizedEmail" },
+      "description": "Authorized email allowlist for client deployments."
+    },
+    "/teams/{teamId}": {
+      "schema": { "$ref": "#/entities/Team" },
+      "description": "Teams created by managers with assigned team members."
+    },
+    "/attendance/{recordId}": {
+      "schema": { "$ref": "#/entities/AttendanceRecord" },
+      "description": "Student and staff attendance clock-in/out records."
+    },
+    "/leaveRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/LeaveRequest" },
+      "description": "Leave applications with manager approval state."
+    },
+    "/staffDocuments/{docId}": {
+      "schema": { "$ref": "#/entities/StaffDocument" },
+      "description": "Staff-authored operational and academic documents."
+    },
+    "/syllabusModules/{moduleId}": {
+      "schema": { "$ref": "#/entities/SyllabusModule" },
+      "description": "Curriculum syllabus units and progress tracking."
+    },
+    "/holidays/{holidayId}": {
+      "schema": { "$ref": "#/entities/Holiday" },
+      "description": "Manager-controlled holiday calendar."
+    },
+    "/studentPerformance/{recordId}": {
+      "schema": { "$ref": "#/entities/StudentPerformance" },
+      "description": "Student assessment, project, and attendance metrics."
+    },
+    "/salesTransactions/{txId}": {
+      "schema": { "$ref": "#/entities/SalesTransaction" },
+      "description": "Small business sales and multi-currency international payment records."
+    },
+    "/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/NotificationEvent" },
+      "description": "Real-time workspace push notification stream."
+    },
+    "/chatMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Real-time team chat messages across workspace and team channels."
+    }
+  }
+}

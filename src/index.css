@@ -1,0 +1,72 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    --mavi-primary: #0F4C81;
+    --mavi-primary-hover: #0B3B66;
+    --mavi-accent: #10B981;
+    --mavi-dark-primary: #1D63B8;
+    --mavi-dark-accent: #34D399;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  .font-mono, .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.bg-brand {
+  background-color: var(--mavi-primary);
+}
+.bg-brand:hover {
+  background-color: var(--mavi-primary-hover);
+}
+.dark .bg-brand {
+  background-color: var(--mavi-dark-primary);
+}
+
+.text-brand {
+  color: var(--mavi-primary);
+}
+.dark .text-brand {
+  color: var(--mavi-dark-accent);
+}
+
+.border-brand {
+  border-color: var(--mavi-primary);
+}
+.dark .border-brand {
+  border-color: var(--mavi-dark-primary);
+}
+
+/* Custom subtle scrollbars for dense data grids */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.35);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.55);
+}

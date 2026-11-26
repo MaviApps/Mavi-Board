@@ -1,0 +1,529 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isBootstrappedManager() {
+      return isSignedIn() && request.auth.token.email == 'marinewcreater@gmail.com';
+    }
+
+    function isManager() {
+      return isBootstrappedManager() || (
+        isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'manager'
+      );
+    }
+
+    function isValidDateStr(d) {
+      return d is string && d.size() == 10 && d.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidWorkspace(w) {
+      return w is string && w == 'mavi-hq';
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'department', 'memberCode', 'workspaceId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'role', 'department', 'memberCode', 'teamId', 'teamName', 'managerId', 'managerName', 'workspaceId', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.role in ['manager', 'staff', 'student']
+        && data.department is string && data.department.size() >= 1 && data.department.size() <= 60
+        && data.memberCode is string && data.memberCode.size() >= 2 && data.memberCode.size() <= 32
+        && (!('teamId' in data) || (data.teamId is string && data.teamId.size() <= 128))
+        && (!('teamName' in data) || (data.teamName is string && data.teamName.size() <= 80))
+        && (!('managerId' in data) || (data.managerId is string && data.managerId.size() <= 128))
+        && (!('managerName' in data) || (data.managerName is string && data.managerName.size() <= 80))
+        && isValidWorkspace(data.workspaceId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data) {
+      return data.keys().hasAll(['uid', 'email', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'phone', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 120
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 32))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspaceSettings(data) {
+      return data.keys().hasAll(['workspaceId', 'brandName', 'logoUrl', 'showMiniGuardian', 'businessType', 'themePreset', 'restrictToAuthorizedEmails', 'adminEmail', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['workspaceId', 'brandName', 'logoUrl', 'showMiniGuardian', 'businessType', 'themePreset', 'restrictToAuthorizedEmails', 'adminEmail', 'updatedBy', 'updatedAt'])
+        && isValidWorkspace(data.workspaceId)
+        && data.brandName is string && data.brandName.size() >= 1 && data.brandName.size() <= 80
+        && data.logoUrl is string && data.logoUrl.size() <= 200000
+        && data.showMiniGuardian is bool
+        && data.businessType in ['educational_institute', 'small_business']
+        && data.themePreset in ['mavi_guardian', 'emerald_commerce', 'royal_cobalt', 'obsidian_slate']
+        && data.restrictToAuthorizedEmails is bool
+        && data.adminEmail is string && data.adminEmail.size() <= 120
+        && isValidId(data.updatedBy)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuthorizedEmail(data) {
+      return data.keys().hasAll(['email', 'displayName', 'assignedRole', 'department', 'createdBy', 'workspaceId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['email', 'displayName', 'assignedRole', 'department', 'teamId', 'teamName', 'managerId', 'managerName', 'createdBy', 'workspaceId', 'createdAt', 'updatedAt'])
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 120
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.assignedRole in ['manager', 'staff', 'student']
+        && data.department is string && data.department.size() >= 1 && data.department.size() <= 60
+        && (!('teamId' in data) || (data.teamId is string && data.teamId.size() <= 128))
+        && (!('teamName' in data) || (data.teamName is string && data.teamName.size() <= 80))
+        && (!('managerId' in data) || (data.managerId is string && data.managerId.size() <= 128))
+        && (!('managerName' in data) || (data.managerName is string && data.managerName.size() <= 80))
+        && isValidId(data.createdBy)
+        && isValidWorkspace(data.workspaceId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTeam(data) {
+      return data.keys().hasAll(['name', 'department', 'description', 'managerId', 'managerName', 'managerEmail', 'workspaceId', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'department', 'description', 'managerId', 'managerName', 'managerEmail', 'tenantAdminEmail', 'workspaceId', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && data.department is string && data.department.size() >= 1 && data.department.size() <= 60
+        && data.description is string && data.description.size() <= 300
+        && isValidId(data.managerId)
+        && data.managerName is string && data.managerName.size() >= 1 && data.managerName.size() <= 80
+        && data.managerEmail is string && data.managerEmail.size() <= 120
+        && (!('tenantAdminEmail' in data) || (data.tenantAdminEmail is string && data.tenantAdminEmail.size() <= 120))
+        && isValidWorkspace(data.workspaceId)
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAttendance(data) {
+      return data.keys().hasAll(['userId', 'userName', 'memberType', 'department', 'date', 'loginTime', 'logoutTime', 'durationMinutes', 'status', 'notes', 'workspaceId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'userName', 'memberType', 'department', 'date', 'loginTime', 'logoutTime', 'durationMinutes', 'status', 'notes', 'teamId', 'teamName', 'managerId', 'tenantAdminEmail', 'workspaceId', 'createdAt', 'updatedAt'])
+        && isValidId(data.userId)
+        && data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 80
+        && data.memberType in ['staff', 'student']
+        && data.department is string && data.department.size() >= 1 && data.department.size() <= 60
+        && isValidDateStr(data.date)
+        && data.loginTime is string && data.loginTime.size() >= 4 && data.loginTime.size() <= 32
+        && data.logoutTime is string && data.logoutTime.size() <= 32
+        && data.durationMinutes is number && data.durationMinutes >= 0 && data.durationMinutes <= 1440
+        && data.status in ['present', 'late', 'checked_out', 'remote']
+        && data.notes is string && data.notes.size() <= 240
+        && (!('teamId' in data) || (data.teamId is string && data.teamId.size() <= 128))
+        && (!('teamName' in data) || (data.teamName is string && data.teamName.size() <= 80))
+        && (!('managerId' in data) || (data.managerId is string && data.managerId.size() <= 128))
+        && (!('tenantAdminEmail' in data) || (data.tenantAdminEmail is string && data.tenantAdminEmail.size() <= 120))
+        && isValidWorkspace(data.workspaceId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLeaveRequest(data) {
+      return data.keys().hasAll(['userId', 'userName', 'department', 'leaveType', 'startDate', 'endDate', 'daysCount', 'reason', 'status', 'reviewedBy', 'reviewNote', 'workspaceId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'userName', 'department', 'leaveType', 'startDate', 'endDate', 'daysCount', 'reason', 'status', 'reviewedBy', 'reviewNote', 'teamId', 'teamName', 'managerId', 'managerName', 'tenantAdminEmail', 'workspaceId', 'createdAt', 'updatedAt'])
+        && isValidId(data.userId)
+        && data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 80
+        && data.department is string && data.department.size() >= 1 && data.department.size() <= 60
+        && data.leaveType in ['annual', 'sick', 'academic', 'personal', 'emergency']
+        && isValidDateStr(data.startDate)
+        && isValidDateStr(data.endDate)
+        && data.daysCount is number && data.daysCount >= 1 && data.daysCount <= 365
+        && data.reason is string && data.reason.size() >= 3 && data.reason.size() <= 500
+        && data.status in ['pending', 'approved', 'rejected']
+        && data.reviewedBy is string && data.reviewedBy.size() <= 80
+        && data.reviewNote is string && data.reviewNote.size() <= 300
+        && (!('teamId' in data) || (data.teamId is string && data.teamId.size() <= 128))
+        && (!('teamName' in data) || (data.teamName is string && data.teamName.size() <= 80))
+        && (!('managerId' in data) || (data.managerId is string && data.managerId.size() <= 128))
+        && (!('managerName' in data) || (data.managerName is string && data.managerName.size() <= 80))
+        && (!('tenantAdminEmail' in data) || (data.tenantAdminEmail is string && data.tenantAdminEmail.size() <= 120))
+        && isValidWorkspace(data.workspaceId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStaffDocument(data) {
+      return data.keys().hasAll(['authorId', 'authorName', 'title', 'category', 'department', 'content', 'version', 'status', 'workspaceId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['authorId', 'authorName', 'title', 'category', 'department', 'content', 'version', 'status', 'workspaceId', 'createdAt', 'updatedAt'])
+        && isValidId(data.authorId)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 140
+        && data.category in ['policy', 'lesson_plan', 'report', 'sop', 'assignment', 'memo']
+        && data.department is string && data.department.size() >= 1 && data.department.size() <= 60
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 10000
+        && data.version is string && data.version.size() >= 1 && data.version.size() <= 20
+        && data.status in ['draft', 'published', 'archived']
+        && isValidWorkspace(data.workspaceId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSyllabusModule(data) {
+      return data.keys().hasAll(['authorId', 'courseCode', 'courseTitle', 'moduleTitle', 'instructorName', 'department', 'term', 'totalUnits', 'completedUnits', 'targetDate', 'description', 'status', 'workspaceId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['authorId', 'courseCode', 'courseTitle', 'moduleTitle', 'instructorName', 'department', 'term', 'totalUnits', 'completedUnits', 'targetDate', 'description', 'status', 'tenantAdminEmail', 'workspaceId', 'createdAt', 'updatedAt'])
+        && isValidId(data.authorId)
+        && data.courseCode is string && data.courseCode.size() >= 2 && data.courseCode.size() <= 24
+        && data.courseTitle is string && data.courseTitle.size() >= 2 && data.courseTitle.size() <= 120
+        && data.moduleTitle is string && data.moduleTitle.size() >= 2 && data.moduleTitle.size() <= 140
+        && data.instructorName is string && data.instructorName.size() >= 1 && data.instructorName.size() <= 80
+        && data.department is string && data.department.size() >= 1 && data.department.size() <= 60
+        && data.term is string && data.term.size() >= 1 && data.term.size() <= 40
+        && data.totalUnits is number && data.totalUnits >= 1 && data.totalUnits <= 100
+        && data.completedUnits is number && data.completedUnits >= 0 && data.completedUnits <= data.totalUnits
+        && isValidDateStr(data.targetDate)
+        && data.description is string && data.description.size() <= 1000
+        && data.status in ['planned', 'in_progress', 'completed']
+        && (!('tenantAdminEmail' in data) || (data.tenantAdminEmail is string && data.tenantAdminEmail.size() <= 120))
+        && isValidWorkspace(data.workspaceId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHoliday(data) {
+      return data.keys().hasAll(['createdBy', 'title', 'date', 'endDate', 'category', 'appliesTo', 'notes', 'workspaceId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['createdBy', 'title', 'date', 'endDate', 'category', 'appliesTo', 'notes', 'workspaceId', 'createdAt', 'updatedAt'])
+        && isValidId(data.createdBy)
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 100
+        && isValidDateStr(data.date)
+        && isValidDateStr(data.endDate)
+        && data.category in ['public', 'academic', 'company', 'regional']
+        && data.appliesTo in ['all', 'students', 'staff']
+        && data.notes is string && data.notes.size() <= 300
+        && isValidWorkspace(data.workspaceId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudentPerformance(data) {
+      return data.keys().hasAll(['recordedBy', 'studentName', 'studentCode', 'cohort', 'subject', 'term', 'attendanceRate', 'assessmentScore', 'projectScore', 'overallGrade', 'status', 'remarks', 'workspaceId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['recordedBy', 'studentName', 'studentCode', 'cohort', 'subject', 'term', 'attendanceRate', 'assessmentScore', 'projectScore', 'overallGrade', 'status', 'remarks', 'workspaceId', 'createdAt', 'updatedAt'])
+        && isValidId(data.recordedBy)
+        && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 80
+        && data.studentCode is string && data.studentCode.size() >= 2 && data.studentCode.size() <= 32
+        && data.cohort is string && data.cohort.size() >= 1 && data.cohort.size() <= 60
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 80
+        && data.term is string && data.term.size() >= 1 && data.term.size() <= 40
+        && data.attendanceRate is number && data.attendanceRate >= 0 && data.attendanceRate <= 100
+        && data.assessmentScore is number && data.assessmentScore >= 0 && data.assessmentScore <= 100
+        && data.projectScore is number && data.projectScore >= 0 && data.projectScore <= 100
+        && data.overallGrade is string && data.overallGrade.size() >= 1 && data.overallGrade.size() <= 8
+        && data.status in ['excelling', 'on_track', 'needs_support']
+        && data.remarks is string && data.remarks.size() <= 400
+        && isValidWorkspace(data.workspaceId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSalesTransaction(data) {
+      return data.keys().hasAll(['createdBy', 'invoiceNumber', 'clientName', 'clientCountry', 'itemDescription', 'category', 'quantity', 'unitPrice', 'currency', 'fxRateToBase', 'baseCurrency', 'amountOriginal', 'amountBase', 'paymentMethod', 'paymentStatus', 'transactionDate', 'workspaceId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['createdBy', 'invoiceNumber', 'clientName', 'clientCountry', 'itemDescription', 'category', 'quantity', 'unitPrice', 'currency', 'fxRateToBase', 'baseCurrency', 'amountOriginal', 'amountBase', 'paymentMethod', 'paymentStatus', 'transactionDate', 'workspaceId', 'createdAt', 'updatedAt'])
+        && isValidId(data.createdBy)
+        && data.invoiceNumber is string && data.invoiceNumber.size() >= 2 && data.invoiceNumber.size() <= 32
+        && data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 100
+        && data.clientCountry is string && data.clientCountry.size() >= 1 && data.clientCountry.size() <= 60
+        && data.itemDescription is string && data.itemDescription.size() >= 1 && data.itemDescription.size() <= 240
+        && data.category in ['tuition', 'consulting', 'merchandise', 'training', 'software', 'services']
+        && data.quantity is number && data.quantity >= 1 && data.quantity <= 10000
+        && data.unitPrice is number && data.unitPrice >= 0 && data.unitPrice <= 10000000
+        && data.currency in ['USD', 'EUR', 'GBP', 'TRY', 'JPY', 'AED', 'INR', 'CAD', 'AUD', 'SGD']
+        && data.fxRateToBase is number && data.fxRateToBase > 0 && data.fxRateToBase <= 100000
+        && data.baseCurrency in ['USD', 'EUR', 'GBP', 'TRY']
+        && data.amountOriginal is number && data.amountOriginal >= 0 && data.amountOriginal <= 100000000
+        && data.amountBase is number && data.amountBase >= 0 && data.amountBase <= 100000000
+        && data.paymentMethod in ['wire_transfer', 'card', 'wise', 'paypal', 'cash', 'invoice_net30']
+        && data.paymentStatus in ['paid', 'pending', 'overdue', 'refunded']
+        && isValidDateStr(data.transactionDate)
+        && isValidWorkspace(data.workspaceId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['recipientRole', 'recipientId', 'actorId', 'actorName', 'type', 'title', 'message', 'isRead', 'workspaceId', 'createdAt'])
+        && data.keys().hasOnly(['recipientRole', 'recipientId', 'actorId', 'actorName', 'type', 'title', 'message', 'isRead', 'workspaceId', 'createdAt'])
+        && data.recipientRole in ['all', 'manager', 'staff', 'student']
+        && isValidId(data.recipientId)
+        && isValidId(data.actorId)
+        && data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 80
+        && data.type in ['leave_submitted', 'leave_decision', 'holiday_update', 'document_published', 'attendance_alert', 'sale_recorded']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 360
+        && data.isRead is bool
+        && isValidWorkspace(data.workspaceId)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll(['channelId', 'channelName', 'senderId', 'senderName', 'senderRole', 'senderDepartment', 'text', 'workspaceId', 'createdAt'])
+        && data.keys().hasOnly(['channelId', 'channelName', 'senderId', 'senderName', 'senderRole', 'senderDepartment', 'text', 'workspaceId', 'createdAt'])
+        && isValidId(data.channelId)
+        && data.channelName is string && data.channelName.size() >= 1 && data.channelName.size() <= 80
+        && isValidId(data.senderId)
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80
+        && data.senderRole in ['manager', 'staff', 'student']
+        && data.senderDepartment is string && data.senderDepartment.size() >= 1 && data.senderDepartment.size() <= 60
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 1000
+        && isValidWorkspace(data.workspaceId)
+        && data.createdAt is timestamp;
+    }
+
+    // 4. Collection Match Blocks
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && existing().workspaceId == 'mavi-hq';
+      allow list: if isSignedIn() && resource.data.workspaceId == 'mavi-hq';
+      allow create: if isValidId(userId) && isOwner(userId) && isValidUserProfile(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          incoming().role in ['staff', 'student'] ||
+          isBootstrappedManager() ||
+          (exists(/databases/$(database)/documents/workspaceSettings/mavi-hq) && get(/databases/$(database)/documents/workspaceSettings/mavi-hq).data.adminEmail == request.auth.token.email.lower()) ||
+          (exists(/databases/$(database)/documents/authorizedEmails/$(request.auth.token.email.lower().replace('[^a-z0-9_-]', '_'))) && get(/databases/$(database)/documents/authorizedEmails/$(request.auth.token.email.lower().replace('[^a-z0-9_-]', '_'))).data.assignedRole == 'manager')
+        );
+      allow update: if isValidId(userId) && isSignedIn() && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isManager() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'department', 'memberCode', 'teamId', 'teamName', 'managerId', 'managerName', 'updatedAt'])) ||
+          (isOwner(userId) && incoming().role == existing().role && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'department', 'memberCode', 'updatedAt']))
+        );
+      allow delete: if isValidId(userId) && isManager();
+
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isManager());
+        allow create, update: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isManager())
+          && isValidUserPrivateInfo(incoming())
+          && incoming().uid == userId
+          && incoming().updatedAt == request.time;
+        allow delete: if isValidId(userId) && isValidId(docId) && isManager();
+      }
+    }
+
+    match /workspaceSettings/{settingId} {
+      allow get: if isValidId(settingId) && isSignedIn() && existing().workspaceId == 'mavi-hq';
+      allow list: if isSignedIn() && resource.data.workspaceId == 'mavi-hq';
+      allow create, update: if isValidId(settingId) && isManager() && isValidWorkspaceSettings(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(settingId) && isBootstrappedManager();
+    }
+
+    match /authorizedEmails/{entryId} {
+      allow get: if isValidId(entryId) && isSignedIn() && (existing().email == request.auth.token.email.lower() || isManager());
+      allow list: if isSignedIn() && (resource.data.email == request.auth.token.email.lower() || isBootstrappedManager() || resource.data.createdBy == request.auth.uid || resource.data.managerId == request.auth.uid);
+      allow create: if isValidId(entryId) && isManager() && isValidAuthorizedEmail(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(entryId) && isManager() && isValidAuthorizedEmail(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(entryId) && isManager();
+    }
+
+    match /teams/{teamId} {
+      allow get: if isValidId(teamId) && isSignedIn() && existing().workspaceId == 'mavi-hq';
+      allow list: if isSignedIn() && resource.data.workspaceId == 'mavi-hq';
+      allow create: if isValidId(teamId) && isManager() && isValidTeam(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(teamId) && isManager() && isValidTeam(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'department', 'description', 'managerId', 'managerName', 'managerEmail', 'tenantAdminEmail', 'updatedAt']);
+      allow delete: if isValidId(teamId) && isManager();
+    }
+
+    match /attendance/{recordId} {
+      allow get: if isValidId(recordId) && isSignedIn() && (existing().userId == request.auth.uid || existing().managerId == request.auth.uid || isManager());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.managerId == request.auth.uid || isBootstrappedManager() || resource.data.tenantAdminEmail == request.auth.token.email);
+      allow create: if isValidId(recordId) && isSignedIn() && isValidAttendance(incoming())
+        && (incoming().userId == request.auth.uid || isManager())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(recordId) && isSignedIn() && isValidAttendance(incoming())
+        && incoming().userId == existing().userId
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isManager() && incoming().diff(existing()).affectedKeys().hasOnly(['userName', 'memberType', 'department', 'date', 'loginTime', 'logoutTime', 'durationMinutes', 'status', 'notes', 'teamId', 'teamName', 'managerId', 'tenantAdminEmail', 'updatedAt'])) ||
+          (existing().userId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['logoutTime', 'durationMinutes', 'status', 'notes', 'updatedAt']))
+        );
+      allow delete: if isValidId(recordId) && isManager();
+    }
+
+    match /leaveRequests/{requestId} {
+      allow get: if isValidId(requestId) && isSignedIn() && (existing().userId == request.auth.uid || existing().managerId == request.auth.uid || isManager());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.managerId == request.auth.uid || isBootstrappedManager() || resource.data.tenantAdminEmail == request.auth.token.email);
+      allow create: if isValidId(requestId) && isSignedIn() && isValidLeaveRequest(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().reviewedBy == ''
+        && incoming().reviewNote == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(requestId) && isSignedIn() && isValidLeaveRequest(incoming())
+        && incoming().userId == existing().userId
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isManager() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewedBy', 'reviewNote', 'updatedAt'])) ||
+          (existing().userId == request.auth.uid && existing().status == 'pending' && incoming().status == 'pending' && incoming().reviewedBy == existing().reviewedBy && incoming().reviewNote == existing().reviewNote && incoming().diff(existing()).affectedKeys().hasOnly(['leaveType', 'startDate', 'endDate', 'daysCount', 'reason', 'updatedAt']))
+        );
+      allow delete: if isValidId(requestId) && (isManager() || (isSignedIn() && existing().userId == request.auth.uid && existing().status == 'pending'));
+    }
+
+    match /staffDocuments/{docId} {
+      allow get: if isValidId(docId) && isSignedIn() && existing().workspaceId == 'mavi-hq';
+      allow list: if isSignedIn() && resource.data.workspaceId == 'mavi-hq';
+      allow create: if isValidId(docId) && isSignedIn() && isValidStaffDocument(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(docId) && isSignedIn() && isValidStaffDocument(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isManager() && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'department', 'content', 'version', 'status', 'updatedAt'])) ||
+          (existing().authorId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'department', 'content', 'version', 'status', 'updatedAt']))
+        );
+      allow delete: if isValidId(docId) && (isManager() || (isSignedIn() && existing().authorId == request.auth.uid));
+    }
+
+    match /syllabusModules/{moduleId} {
+      allow get: if isValidId(moduleId) && isSignedIn() && (existing().authorId == request.auth.uid || isManager());
+      allow list: if isSignedIn() && (resource.data.authorId == request.auth.uid || isBootstrappedManager() || resource.data.tenantAdminEmail == request.auth.token.email);
+      allow create: if isValidId(moduleId) && isSignedIn() && isValidSyllabusModule(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(moduleId) && isSignedIn() && isValidSyllabusModule(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isManager() && incoming().diff(existing()).affectedKeys().hasOnly(['courseCode', 'courseTitle', 'moduleTitle', 'instructorName', 'department', 'term', 'totalUnits', 'completedUnits', 'targetDate', 'description', 'status', 'tenantAdminEmail', 'updatedAt'])) ||
+          (existing().authorId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['courseCode', 'courseTitle', 'moduleTitle', 'instructorName', 'department', 'term', 'totalUnits', 'completedUnits', 'targetDate', 'description', 'status', 'updatedAt']))
+        );
+      allow delete: if isValidId(moduleId) && (isManager() || (isSignedIn() && existing().authorId == request.auth.uid));
+    }
+
+    match /holidays/{holidayId} {
+      allow get: if isValidId(holidayId) && isSignedIn() && existing().workspaceId == 'mavi-hq';
+      allow list: if isSignedIn() && resource.data.workspaceId == 'mavi-hq';
+      allow create: if isValidId(holidayId) && isManager() && isValidHoliday(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(holidayId) && isManager() && isValidHoliday(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'date', 'endDate', 'category', 'appliesTo', 'notes', 'updatedAt']);
+      allow delete: if isValidId(holidayId) && isManager();
+    }
+
+    match /studentPerformance/{recordId} {
+      allow get: if isValidId(recordId) && isSignedIn() && existing().workspaceId == 'mavi-hq';
+      allow list: if isSignedIn() && resource.data.workspaceId == 'mavi-hq';
+      allow create: if isValidId(recordId) && isSignedIn() && isValidStudentPerformance(incoming())
+        && incoming().recordedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(recordId) && isSignedIn() && isValidStudentPerformance(incoming())
+        && incoming().recordedBy == existing().recordedBy
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isManager() && incoming().diff(existing()).affectedKeys().hasOnly(['studentName', 'studentCode', 'cohort', 'subject', 'term', 'attendanceRate', 'assessmentScore', 'projectScore', 'overallGrade', 'status', 'remarks', 'updatedAt'])) ||
+          (existing().recordedBy == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['studentName', 'studentCode', 'cohort', 'subject', 'term', 'attendanceRate', 'assessmentScore', 'projectScore', 'overallGrade', 'status', 'remarks', 'updatedAt']))
+        );
+      allow delete: if isValidId(recordId) && (isManager() || (isSignedIn() && existing().recordedBy == request.auth.uid));
+    }
+
+    match /salesTransactions/{txId} {
+      allow get: if isValidId(txId) && isSignedIn() && existing().workspaceId == 'mavi-hq';
+      allow list: if isSignedIn() && resource.data.workspaceId == 'mavi-hq';
+      allow create: if isValidId(txId) && isSignedIn() && isValidSalesTransaction(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(txId) && isSignedIn() && isValidSalesTransaction(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isManager() && incoming().diff(existing()).affectedKeys().hasOnly(['invoiceNumber', 'clientName', 'clientCountry', 'itemDescription', 'category', 'quantity', 'unitPrice', 'currency', 'fxRateToBase', 'baseCurrency', 'amountOriginal', 'amountBase', 'paymentMethod', 'paymentStatus', 'transactionDate', 'updatedAt'])) ||
+          (existing().createdBy == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['paymentStatus', 'paymentMethod', 'updatedAt']))
+        );
+      allow delete: if isValidId(txId) && isManager();
+    }
+
+    match /notifications/{notifId} {
+      allow get: if isValidId(notifId) && isSignedIn() && existing().workspaceId == 'mavi-hq';
+      allow list: if isSignedIn() && resource.data.workspaceId == 'mavi-hq';
+      allow create: if isValidId(notifId) && isSignedIn() && isValidNotification(incoming())
+        && incoming().actorId == request.auth.uid
+        && incoming().isRead == false
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(notifId) && isSignedIn() && isValidNotification(incoming())
+        && incoming().actorId == existing().actorId
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['isRead']);
+      allow delete: if isValidId(notifId) && isManager();
+    }
+
+    match /chatMessages/{messageId} {
+      allow get: if isValidId(messageId) && isSignedIn() && existing().workspaceId == 'mavi-hq';
+      allow list: if isSignedIn() && resource.data.workspaceId == 'mavi-hq';
+      allow create: if isValidId(messageId) && isSignedIn() && isValidChatMessage(incoming())
+        && incoming().senderId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(messageId) && (isManager() || (isSignedIn() && existing().senderId == request.auth.uid));
+    }
+  }
+}

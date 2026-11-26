@@ -1,0 +1,8 @@
+{
+  "name": "Mavi Workspace",
+  "description": "Responsive attendance, leave management, staff documents, syllabus, holidays, student performance, and multi-currency business sales platform.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
